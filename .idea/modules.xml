@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/Multi-omics-RNA-Sequence-Data-Analysis-and-Validation.iml" filepath="$PROJECT_DIR$/.idea/Multi-omics-RNA-Sequence-Data-Analysis-and-Validation.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/Multiomics-RNA-Sequencing-Analysis-of-HCT116-cells.iml" filepath="$PROJECT_DIR$/.idea/Multiomics-RNA-Sequencing-Analysis-of-HCT116-cells.iml" />
     </modules>
   </component>
 </project>
