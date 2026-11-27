@@ -6,7 +6,7 @@ import seaborn as sns
 
 # Read dataframe
 print("Reading dataframe...")
-df = pd.read_csv("deseq2_SILENCED_vs_CONTROL.csv")   # comma-separated
+df = pd.read_csv("../deseq2_SILENCED_vs_CONTROL.csv")   # comma-separated
 
 # Drop genes with no adjusted p-value
 df = df.dropna(subset=["padj"]).copy()

@@ -3,7 +3,7 @@ from pydeseq2.dds import DeseqDataSet
 from pydeseq2.ds import DeseqStats
 
 # Load counts
-df = pd.read_csv("salmon.merged.gene_counts.tsv", sep="\t")
+df = pd.read_csv("../salmon.merged.gene_counts.tsv", sep="\t")
 gene_names = df.set_index("gene_id")["gene_name"]   # keep for annotation later
 counts = df.drop(columns="gene_name").set_index("gene_id")
 
