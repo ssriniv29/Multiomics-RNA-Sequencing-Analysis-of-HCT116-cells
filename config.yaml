@@ -1,0 +1,77 @@
+# ---- Input files ----
+gene_counts: salmon.merged.gene_counts.tsv
+deseq2_results: deseq2_SILENCED_vs_CONTROL.csv   # written by the script if run_deseq2 is true
+
+run_deseq2: true          # false = reuse the existing results file above
+min_total_counts: 10      # low-count gene filter for DESeq2
+
+# ---- Count table format ----
+input:
+  sep: "\t"
+  gene_id_col: gene_id
+  gene_name_col: gene_name
+
+# ---- Groups: EXACTLY two. First listed = reference (control) ----
+groups:
+  CONTROL:
+    - SRR31362728
+    - SRR31362729
+    - SRR31362730
+  SILENCED:
+    - SRR31362731
+    - SRR31362732
+    - SRR31362733
+
+colors:
+  CONTROL: "#1f77b4"
+  SILENCED: "#d62728"
+
+# ---- Outputs ----
+output:
+  dir: .
+  dpi: 300
+
+# ---- DESeq2 model (used when run_deseq2: true) ----
+deseq2:
+  design_factor: condition
+  refit_cooks: true
+
+# Only used when run_deseq2: false. Maps the column names in YOUR results file
+# onto what the script expects (left = your name, as it appears in the file).
+deseq2_columns:
+  gene_id: gene_id
+  gene_name: gene_name
+  padj: padj
+  log2FoldChange: log2FoldChange
+  stat: stat
+
+# ---- Plots ----
+volcano:
+  fc_thresh: 1.0
+  padj_thresh: 0.05
+  xlim: [-4, 4]
+  label_offset: 2
+  label_genes: [TERF2]    # extra genes to label, in addition to the top N
+  top_n_labels: 5
+  colors:
+    Upregulated: "#d62728"
+    Downregulated: "#1f77b4"
+    "Not Significant": "#7f7f7f"
+
+heatmap:
+  top_n: 50
+  padj_thresh: 0.05
+  z_limit: 1.5
+  cmap: RdBu_r
+
+# ---- GSEA ----
+gsea:
+  gene_sets: MSigDB_Hallmark_2020
+  min_size: 15
+  max_size: 500
+  permutations: 1000
+  seed: 6
+  threads: 4
+  fdr_cutoff: 0.25
+  uppercase_symbols: true   # set false for non-human gene symbols
+  outdir: gsea_prerank_results
