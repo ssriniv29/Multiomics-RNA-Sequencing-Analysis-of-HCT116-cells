@@ -41,6 +41,8 @@ You will also need:
    - Path for the DESeq2 results file
    - Sample groups (e.g., `CONTROL` and `SILENCED`) and their sample IDs
    - Plot colors, volcano plot settings, and heatmap settings
+   - Other various parameter adjustments
+5. Set the PyCharm script parameter to `--config [your_config_name].yaml`
 
 ## Usage
 Run the script using this command:
