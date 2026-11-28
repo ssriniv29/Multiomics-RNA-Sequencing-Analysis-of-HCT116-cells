@@ -261,15 +261,13 @@ if run_deseq2 and fit_on == "all":
     dds_all = fit_deseq(sample_cols)
 
 
-# ---------------------------------------------------------------------------
 # Per-comparison plots: heatmap, volcano, GSEA
-# ---------------------------------------------------------------------------
 def plot_comparison(treat, ctrl, df_de):
     tag = comp_tag(treat, ctrl)
     print("===================================================")
     print(f"Comparison: {tag}")
 
-    # ---- Heatmap ----
+    # Heatmap
     print("Generating heatmap...")
     top_n = heat_cfg["top_n"]
     heat_padj = heat_cfg.get("padj_thresh", 0.05)
@@ -277,7 +275,7 @@ def plot_comparison(treat, ctrl, df_de):
 
     if heat_cfg.get("samples", "compared") == "all":
         hm_cols = list(sample_cols)
-    else:   # only the two groups being compared, reference first
+    else:   # only the two groups being compared, control first
         hm_cols = sorted([c for c in sample_cols if group_name(c) in (treat, ctrl)],
                          key=lambda c: group_name(c) != ctrl)
 
@@ -304,7 +302,7 @@ def plot_comparison(treat, ctrl, df_de):
         plt.figure(figsize=(12, 10))
         sns.heatmap(heatmap_z, cmap=heat_cfg.get("cmap", "RdBu_r"), center=0,
                     vmin=-z_limit, vmax=z_limit, cbar_kws={"label": "Z-score"})
-        plt.title(f"Top {len(rows)} Differentially Expressed Genes ({tag})")
+        plt.title(f"Top {len(rows)} Differentially Expressed Genes ({tag}) by p-adj value")
         plt.xlabel("Samples")
         plt.ylabel("Genes")
         plt.xticks(rotation=45, ha="right")
@@ -313,7 +311,7 @@ def plot_comparison(treat, ctrl, df_de):
         plt.show()
         print("Heatmap generated!")
 
-    # ---- Volcano ----
+    # Volcano
     print("Generating volcano plot...")
     vol = df_de.dropna(subset=["padj"]).copy()
     vol["nlog10_padj"] = -np.log10(vol["padj"].clip(lower=1e-300))
@@ -363,7 +361,7 @@ def plot_comparison(treat, ctrl, df_de):
     plt.show()
     print("Volcano plot generated!")
 
-    # ---- GSEA ----
+    # GSEA
     print("Running GSEA...")
 
     # Ranked list uses ALL genes (Wald statistic from DESeq2)
