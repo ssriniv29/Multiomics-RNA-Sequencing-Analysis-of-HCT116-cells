@@ -11,9 +11,10 @@ A data analysis script that runs differential expression and downstream visualiz
 
 ## Features
 - `config.yaml` file that is easily modifiable for a user's own dataset
-- Runs a differential expression analysis (PyDESeq2)
-- Outputs a PCA plot, heatmap, volcano plot, and GSEA top-term and enrichment curve plots
-- Saves all plots automatically as PNG files
+- `rnaseq_data_analysis.py` script that:
+   - Runs a differential expression analysis (PyDESeq2)
+   - Outputs a PCA plot, heatmap, volcano plot, and GSEA top-term and enrichment curve plots
+   - Saves all plots automatically as PNG files
 
 ## Prerequisites
 Install the required libraries:
@@ -49,8 +50,11 @@ Run the script using this command:
 ```bash
 python rnaseq_data_analysis.py --config [your_custom_name]_config.yaml
 ```
-There are individual scripts pertaining to each analysis type under the folder "Analysis codes for each data figure". These are unused individual scripts
-but they may be useful to understand how each analysis figure is generated. 
+There are individual scripts pertaining to each analysis type under the folder "Analysis codes for each data figure". These are unused individual scripts but they may be useful to understand how each analysis figure is generated. 
 
-## Outputs
+## Output 
 All plots are saved automatically as PNG files: PCA, volcano, heatmap, GSEA top terms, and GSEA enrichment curve.
+
+## AI Disclaimer
+This code has been modified by the use of generative AI and verified by human observation and testing. Always be aware of 
+AI hallucinations.
