@@ -336,11 +336,6 @@ def plot_comparison(treat, ctrl, df_de):
 
     label_offset = vol_cfg.get("label_offset", 2)
 
-    # Label top genes by adjusted p-value
-    for _, row in vol.nsmallest(vol_cfg["top_n_labels"], "padj").iterrows():
-        plt.text(row["log2FoldChange"], row["nlog10_padj"] + label_offset, row["gene_name"],
-                 fontsize=9, ha="center")
-
     # Label specific genes from config
     for gene in vol_cfg.get("label_genes", []):
         hit = vol[vol["gene_name"] == gene]

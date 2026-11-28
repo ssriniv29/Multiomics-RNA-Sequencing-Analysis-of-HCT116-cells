@@ -11,7 +11,7 @@ input:
   gene_id_col: gene_id
   gene_name_col: gene_name
 
-# ---- Groups: EXACTLY two. First listed = reference (control) ----
+# Groups
 groups:
   CONTROL:
     - SRR31362728
@@ -26,18 +26,17 @@ colors:
   CONTROL: "#1f77b4"
   SILENCED: "#d62728"
 
-# ---- Outputs ----
+# Outputs
 output:
   dir: .
   dpi: 300
 
-# ---- DESeq2 model (used when run_deseq2: true) ----
+# DESeq2 model (used when run_deseq2: true)
 deseq2:
   design_factor: condition
   refit_cooks: true
 
-# Only used when run_deseq2: false. Maps the column names in YOUR results file
-# onto what the script expects (left = your name, as it appears in the file).
+# Only used when run_deseq2: false.
 deseq2_columns:
   gene_id: gene_id
   gene_name: gene_name
@@ -51,8 +50,7 @@ volcano:
   padj_thresh: 0.05
   xlim: [-4, 4]
   label_offset: 2
-  label_genes: [TERF2]    # extra genes to label, in addition to the top N
-  top_n_labels: 5
+  label_genes: [TERF2, ARPC5, CRK, DIAPH1, JAG1, TFPI, SEMA3C]   # extra genes to label
   colors:
     Upregulated: "#d62728"
     Downregulated: "#1f77b4"
