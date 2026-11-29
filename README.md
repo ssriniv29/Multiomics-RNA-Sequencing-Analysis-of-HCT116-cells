@@ -18,6 +18,7 @@ An overview of the nf-core rnaseq pipeline (version 3.14) and the data analysis 
 - [Usage](#usage)
 - [Outputs](#outputs)
 - [AI Disclaimer](#ai-disclaimer)
+- [Acknowledgements](#acknowledgements)
 
 ## Dataset
 - **Cell line:** HCT116 (human colorectal cancer)
@@ -199,9 +200,34 @@ python rnaseq_data_analysis.py --config [your_custom_name]_config.yaml
 There are individual scripts pertaining to each analysis type under the folder "Analysis codes for each data figure". These are unused individual scripts but they may be useful to understand how each analysis figure is generated. 
 
 ## Output Overview
-All plots are saved automatically as PNG files: PCA, volcano, heatmap, GSEA top terms, and GSEA enrichment curve.
-### PCA
+The differential expression output will be saved as a .csv file while all plots are saved automatically as PNG files: PCA, volcano, heatmap, GSEA top terms, and GSEA enrichment curve.
+
+### Differential Expression (PyDeSeq2)
+Statistically compares gene counts between SILENCED and CONTROL samples to identify which genes are significantly up- or down-regulated after TRF2 silencing, reporting a log2 fold change and adjusted p-value for each gene.
+<img width="1084" height="734" alt="image" src="https://github.com/user-attachments/assets/fc15dc8f-1f83-48bd-85ed-4b572d2c5cee" />
+
+
+### PCA plot
+Shows how similar your samples are overall by reducing thousands of genes to a few axes, so you can see whether replicates cluster together and CONTROL separates from SILENCED.
+<img width="2700" height="1800" alt="image" src="https://github.com/user-attachments/assets/62153ee9-df67-44df-b673-bc8e50d6f8f5" />
+
+### Heatmap
+Displays the expression levels of the top differentially expressed genes across all samples, revealing which genes go up or down in each group and how consistent the pattern is between replicates.
+<img width="3600" height="3000" alt="image" src="https://github.com/user-attachments/assets/bc4aa524-6d48-4aa2-8ae1-2655ef51c8b1" />
+
+### Volcano plot
+Plots each gene's log2 fold change against its statistical significance, so genes that are both strongly changed and significant stand out at the top left and right.
+<img width="2400" height="1800" alt="image" src="https://github.com/user-attachments/assets/3f44ec8c-79eb-421c-a875-d129ca0e8665" />
+
+### GSEA plot
+Tests whether predefined gene sets (such as biological pathways) are collectively enriched among the up- or down-regulated genes, showing which biological processes are affected by TRF2 silencing.
+<img width="2622" height="1696" alt="image" src="https://github.com/user-attachments/assets/a55ed3c1-d37f-4d95-bbef-01878a93fdfd" /> 
+<img width="1307" height="1551" alt="image" src="https://github.com/user-attachments/assets/8386a7de-a9a9-4e52-83f9-7e8db2ae599c" />
 
 ## AI Disclaimer
 This code has been modified by the use of generative AI and verified by human observation and testing. Always be aware of 
 AI hallucinations.
+
+## Acknowledgement
+The creator of this pipeline would like to acknowledge this specific paper for the information and dataset:
+Dinami, R., Petti, E., Ostano, P., Iachettini, S., Rizzo, A., Maresca, C., Zizza, P., Di Vito, S., Porru, M., D’Angelo, C., Sibilio, P., De Nicola, F., Russo, R., Di Benedetto, A., Palange, A., Fanciulli, M., Chambery, A., Gilson, E., & Biroccio, A. (2025). Multi-omics analyses integration reveals a novel TRF2-miR-181a-5p-S100A10 regulatory axis in colon cancer. Cellular & Molecular Biology Letters, 30(1), 121. https://doi.org/10.1186/s11658-025-00813-8
