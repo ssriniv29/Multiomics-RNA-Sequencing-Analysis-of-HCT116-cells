@@ -15,7 +15,6 @@ from pydeseq2.ds import DeseqStats
 import gseapy as gp
 
 
-
 # Parse configuration file
 parser = argparse.ArgumentParser()
 parser.add_argument("--config", required=True, help="Path to config.yaml")
@@ -46,7 +45,6 @@ os.makedirs(output_dir, exist_ok=True)
 def out(name):
     return os.path.join(output_dir, name)
 
-
 # Groups and comparisons
 group_order = list(cfg["groups"])
 default = [[group_order[1], group_order[0]]] if len(group_order) == 2 else []
@@ -63,25 +61,24 @@ if len(comparisons) > 1 and "{comparison}" not in deseq:
     sys.exit("With several comparisons, 'deseq2_results' must contain {comparison}, "
              "e.g. deseq2_{comparison}.csv")
 
-
-def comp_tag(treat, ctrl):
+# Functions for comparison names and results path
+def comp_tag(treat, ctrl): # for a universal application ctrl and treat are used
+    # though this can be specified
     return f"{treat}_vs_{ctrl}"
-
 
 def results_path(treat, ctrl):
     return deseq.replace("{comparison}", comp_tag(treat, ctrl))
 
 
-# Sample ID -> group; the longest matching ID wins (e.g. SRR1 vs SRR10)
+# Match sample ID to group
 srr_to_group = {srr: g for g, ids in cfg["groups"].items() for srr in ids}
-
 
 def group_name(col):
     ids = [s for s in srr_to_group if s in col]
     return srr_to_group[max(ids, key=len)] if ids else None
 
-
 # Read counts and run a check to ensure only the samples listed in the config are kept
+# If statements perform error checks to provide user better context than Python's error messages
 print("Reading dataframe...")
 df_gc = pd.read_csv(gene_counts, sep=sep)
 absent = [c for c in (gene_id_col, gene_name_col) if c not in df_gc.columns]
@@ -93,7 +90,7 @@ if df_gc["gene_id"].duplicated().any():
 
 col_group = {c: group_name(c) for c in df_gc.columns if c not in ("gene_id", "gene_name")}
 sample_cols = sorted((c for c, g in col_group.items() if g),
-                     key=lambda c: group_order.index(col_group[c]))   # ordered by group
+                     key=lambda c: group_order.index(col_group[c]))  # ordered by group
 if skipped := [c for c, g in col_group.items() if not g]:
     print(f"Warning: columns not in config, skipped: {skipped}")
 if not_found := [s for s in srr_to_group if not any(s in c for c in col_group)]:
@@ -103,7 +100,7 @@ groups = [col_group[c] for c in sample_cols]
 if too_small := {g: groups.count(g) for g in group_order if groups.count(g) < 2}:
     sys.exit(f"At least 2 samples per group are required; found {too_small}")
 
-# Sample columns only, as numbers, NaN -> 0
+# Sample columns only, as numbers
 X = df_gc[sample_cols].apply(pd.to_numeric, errors="coerce").fillna(0)
 print("Dataframe read!")
 
@@ -144,7 +141,7 @@ print("---------------------------------------------------")
 # DESeq2
 STD_COLS = ["gene_id", "gene_name", "padj", "log2FoldChange", "stat"]
 design_factor = de_cfg.get("design_factor", "condition")
-fit_on = de_cfg.get("fit_on", "all")   # "all" = one model on all samples, "pair" = refit per comparison
+fit_on = de_cfg.get("fit_on", "all")
 if fit_on not in ("all", "pair"):
     sys.exit("deseq2.fit_on must be 'all' or 'pair'.")
 
@@ -159,7 +156,7 @@ if run_deseq2:
                        .astype(int)
                        .T)
 
-# Functions to apply differential expression on data
+# Functions to apply differential expression on data and then perform analysis
 def fit_deseq(samples):
     """Fit the DESeq2 model on the given samples."""
     sub = counts_all.loc[samples]
@@ -190,7 +187,7 @@ def get_de(treat, ctrl):
         else:
             dds = fit_deseq([c for c in sample_cols if group_name(c) in (treat, ctrl)])
 
-        # treatment vs reference
+        # control vs silenced
         stats = DeseqStats(dds, contrast=[design_factor, treat, ctrl])
         stats.summary()
 
@@ -224,7 +221,6 @@ if run_deseq2 and fit_on == "all":
 # Function to plot heatmap, volcano, and GSEA
 def plot_comparison(treat, ctrl, df_de):
     tag = comp_tag(treat, ctrl)
-    print("===================================================")
     print(f"Comparison: {tag}")
 
     # Heatmap
@@ -233,6 +229,7 @@ def plot_comparison(treat, ctrl, df_de):
     heat_padj = heat_cfg.get("padj_thresh", 0.05)
     z_limit = heat_cfg.get("z_limit", 1.5)
 
+    # Retrieve samples from configuration file
     if heat_cfg.get("samples", "compared") == "all":
         hm_cols = list(sample_cols)
     else:   # only the two groups being compared
@@ -280,7 +277,7 @@ def plot_comparison(treat, ctrl, df_de):
     fc_thresh = vol_cfg["fc_thresh"]
     pval_thresh = vol_cfg["padj_thresh"]
 
-    # Create legend
+    # Create legend and color by regulation
     vol["status"] = "Not Significant"
     vol.loc[(vol["log2FoldChange"] >= fc_thresh) & (vol["padj"] < pval_thresh), "status"] = "Upregulated"
     vol.loc[(vol["log2FoldChange"] <= -fc_thresh) & (vol["padj"] < pval_thresh), "status"] = "Downregulated"
@@ -360,7 +357,7 @@ def plot_comparison(treat, ctrl, df_de):
                figsize=(6, 6), ofname=dot_path)
     print(f"Saved GSEA dotplot to {dot_path}")
 
-    # Enrichment curve for the top pathway
+    # Enrichment curve for the top term pathway
     top_term = gsea_res.sort_values("FDR q-val").iloc[0]["Term"]
     curve_path = out(f"GSEA_top_term_{tag}.png")
     pre_res.plot(terms=top_term, ofname=curve_path)
