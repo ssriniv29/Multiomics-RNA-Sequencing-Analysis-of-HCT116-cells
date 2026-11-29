@@ -1,11 +1,11 @@
-# ---- Input files ----
+# Input files
 gene_counts: salmon.merged.gene_counts.tsv
 deseq2_results: deseq2_SILENCED_vs_CONTROL.csv   # written by the script if run_deseq2 is true
 
 run_deseq2: true          # false = reuse the existing results file above
 min_total_counts: 10      # low-count gene filter for DESeq2
 
-# ---- Count table format ----
+# Count table format
 input:
   sep: "\t"
   gene_id_col: gene_id
@@ -31,12 +31,12 @@ output:
   dir: .
   dpi: 300
 
-# DESeq2 model (used when run_deseq2: true)
+# DESeq2 model used when run_deseq2 = true
 deseq2:
   design_factor: condition
   refit_cooks: true
 
-# Only used when run_deseq2: false.
+# Only used when run_deseq2 = false.
 deseq2_columns:
   gene_id: gene_id
   gene_name: gene_name

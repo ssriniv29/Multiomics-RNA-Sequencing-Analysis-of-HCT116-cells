@@ -1,7 +1,9 @@
-# Import libraries
+# Import configuration libraries
 import argparse
 import os
 import sys
+
+# Import data analysis libraries
 import numpy as np
 import pandas as pd
 import yaml
@@ -17,64 +19,49 @@ import gseapy as gp
 # Parse configuration file
 parser = argparse.ArgumentParser()
 parser.add_argument("--config", required=True, help="Path to config.yaml")
-args = parser.parse_args()
-
-with open(args.config) as f:
+with open(parser.parse_args().config) as f:
     cfg = yaml.safe_load(f)
 
-for key in ("gene_counts", "deseq2_results", "groups", "volcano", "heatmap"):
-    if key not in cfg:
-        sys.exit(f"Missing required key in config: '{key}'")
+missing_keys = [k for k in ("gene_counts", "deseq2_results", "groups", "volcano", "heatmap")
+                if k not in cfg]
+if missing_keys:
+    sys.exit(f"Missing required key(s) in config: {missing_keys}") # error statement
 
-gene_counts = cfg["gene_counts"]
-deseq = cfg["deseq2_results"]
+# Extract columns from config with cfg command
+gene_counts, deseq = cfg["gene_counts"], cfg["deseq2_results"]
 run_deseq2 = cfg.get("run_deseq2", True)
 min_total_counts = cfg.get("min_total_counts", 10)
+vol_cfg, heat_cfg = cfg["volcano"], cfg["heatmap"]
 
-# Optional sections (every setting has a default)
-in_cfg = cfg.get("input", {})
-out_cfg = cfg.get("output", {})
-de_cfg = cfg.get("deseq2", {})
-col_cfg = cfg.get("deseq2_columns", {})
-vol_cfg = cfg["volcano"]
-heat_cfg = cfg["heatmap"]
-gsea_cfg = cfg.get("gsea", {})
-
-# Input table format
+# Each setting has a default
+in_cfg, out_cfg, de_cfg, col_cfg, gsea_cfg = (
+    cfg.get(k, {}) for k in ("input", "output", "deseq2", "deseq2_columns", "gsea"))
 sep = in_cfg.get("sep", "\t")
 gene_id_col = in_cfg.get("gene_id_col", "gene_id")
 gene_name_col = in_cfg.get("gene_name_col", "gene_name")
-
-# Output settings
-output_dir = out_cfg.get("dir", ".")
-dpi = out_cfg.get("dpi", 300)
+output_dir, dpi = out_cfg.get("dir", "."), out_cfg.get("dpi", 300)
 os.makedirs(output_dir, exist_ok=True)
 
-
+# Save to another users directory
 def out(name):
     return os.path.join(output_dir, name)
 
 
-# Groups (any number >= 2)
-group_order = list(cfg["groups"].keys())
-if len(group_order) < 2:
-    sys.exit("Config must define at least 2 groups.")
+# Groups and comparisons
+group_order = list(cfg["groups"])
+default = [[group_order[1], group_order[0]]] if len(group_order) == 2 else []
+comparisons = [tuple(c) for c in cfg.get("comparisons") or default]
 
-# Comparisons: list of [treatment, reference]
-if cfg.get("comparisons"):
-    comparisons = [tuple(c) for c in cfg["comparisons"]]
-elif len(group_order) == 2:
-    comparisons = [(group_order[1], group_order[0])]   # second group vs first (control)
-else:
-    sys.exit("More than 2 groups: add a 'comparisons' list to the config, "
+# If statement to ensure the minimum requirements are met
+if not comparisons:
+    sys.exit("Define at least 2 groups; with more than 2, also add a 'comparisons' list, "
              "e.g. comparisons: [[KD_A, CONTROL], [KD_B, CONTROL]] (treatment first).")
-
-for c in comparisons:
-    if len(c) != 2 or c[0] == c[1] or any(g not in cfg["groups"] for g in c):
-        sys.exit(f"Invalid comparison {list(c)}: need [treatment, reference] "
-                 f"using two different groups from {group_order}.")
-if len(set(comparisons)) != len(comparisons):
-    sys.exit("Duplicate comparisons in config.")
+if any(len(c) != 2 or c[0] == c[1] or not set(c) <= set(group_order) for c in comparisons):
+    sys.exit(f"Invalid 'comparisons': need [treatment, reference] pairs of "
+             f"different groups from {group_order}.")
+if len(comparisons) > 1 and "{comparison}" not in deseq:
+    sys.exit("With several comparisons, 'deseq2_results' must contain {comparison}, "
+             "e.g. deseq2_{comparison}.csv")
 
 
 def comp_tag(treat, ctrl):
@@ -82,71 +69,47 @@ def comp_tag(treat, ctrl):
 
 
 def results_path(treat, ctrl):
-    if "{comparison}" in deseq:
-        return deseq.replace("{comparison}", comp_tag(treat, ctrl))
-    if len(comparisons) > 1:
-        sys.exit("With several comparisons, 'deseq2_results' must contain {comparison}, "
-                 "e.g. deseq2_{comparison}.csv")
-    return deseq
+    return deseq.replace("{comparison}", comp_tag(treat, ctrl))
 
 
-# SRR -> group lookup
+# Sample ID -> group; the longest matching ID wins (e.g. SRR1 vs SRR10)
 srr_to_group = {srr: g for g, ids in cfg["groups"].items() for srr in ids}
 
 
 def group_name(col):
-    """Group a count-table column belongs to (None if not in config).
-    If several IDs occur in the name (e.g. SRR1 / SRR10), the longest wins."""
-    matches = [srr for srr in srr_to_group if srr in col]
-    if not matches:
-        return None
-    return srr_to_group[max(matches, key=len)]
+    ids = [s for s in srr_to_group if s in col]
+    return srr_to_group[max(ids, key=len)] if ids else None
 
 
-# ---------------------------------------------------------------------------
-# Read counts and keep only the samples listed in the config
-# ---------------------------------------------------------------------------
+# Read counts and run a check to ensure only the samples listed in the config are kept
 print("Reading dataframe...")
 df_gc = pd.read_csv(gene_counts, sep=sep)
-
-for c in (gene_id_col, gene_name_col):
-    if c not in df_gc.columns:
-        sys.exit(f"Column '{c}' not found in {gene_counts}. Columns: {list(df_gc.columns)[:10]}...")
-
-# Standardize identifier column names internally
+absent = [c for c in (gene_id_col, gene_name_col) if c not in df_gc.columns]
+if absent:
+    sys.exit(f"Column(s) {absent} not found in {gene_counts}. Found: {list(df_gc.columns)[:10]}...")
 df_gc = df_gc.rename(columns={gene_id_col: "gene_id", gene_name_col: "gene_name"})
-
 if df_gc["gene_id"].duplicated().any():
     sys.exit("Duplicate gene IDs found in the count table.")
 
-all_cols = [c for c in df_gc.columns if c not in ("gene_id", "gene_name")]
-sample_cols = [c for c in all_cols if group_name(c) is not None]
-skipped = [c for c in all_cols if group_name(c) is None]
-if skipped:
+col_group = {c: group_name(c) for c in df_gc.columns if c not in ("gene_id", "gene_name")}
+sample_cols = sorted((c for c, g in col_group.items() if g),
+                     key=lambda c: group_order.index(col_group[c]))   # ordered by group
+if skipped := [c for c, g in col_group.items() if not g]:
     print(f"Warning: columns not in config, skipped: {skipped}")
+if not_found := [s for s in srr_to_group if not any(s in c for c in col_group)]:
+    sys.exit(f"Config IDs not found in count table: {not_found}")
 
-missing = [s for s in srr_to_group if not any(s in c for c in all_cols)]
-if missing:
-    sys.exit(f"Config IDs not found in count table: {missing}")
-
-# Order samples by group (config order), keeping table order within a group
-sample_cols = sorted(sample_cols, key=lambda c: group_order.index(group_name(c)))
-sample_names = list(sample_cols)
-groups = [group_name(s) for s in sample_names]
-
-for g in group_order:
-    n = groups.count(g)
-    if n < 2:
-        sys.exit(f"Group '{g}' has {n} sample(s); at least 2 per group are required.")
+groups = [col_group[c] for c in sample_cols]
+if too_small := {g: groups.count(g) for g in group_order if groups.count(g) < 2}:
+    sys.exit(f"At least 2 samples per group are required; found {too_small}")
 
 # Sample columns only, as numbers, NaN -> 0
 X = df_gc[sample_cols].apply(pd.to_numeric, errors="coerce").fillna(0)
 print("Dataframe read!")
 
 
-# ---------------------------------------------------------------------------
+# PCA Analysis
 # PCA (log2 CPM + 1) -- all groups together, runs once
-# ---------------------------------------------------------------------------
 library_sizes = X.sum(axis=0)
 X_cpm = X.div(library_sizes, axis=1) * 1000000
 X_log = np.log2(X_cpm + 1).T   # samples as rows
@@ -164,7 +127,7 @@ for g in dict.fromkeys(groups):
     plt.scatter(scores[idx, 0], scores[idx, 1], label=g, s=65,
                 color=cfg.get("colors", {}).get(g))
     for i in idx:
-        plt.annotate(sample_names[i], (scores[i, 0], scores[i, 1]),
+        plt.annotate(sample_cols[i], (scores[i, 0], scores[i, 1]),
                      fontsize=7, xytext=(4, 3), textcoords="offset points")
 
 plt.xlabel(f"PC1 ({explained[0]*100:.2f}% variance)")
@@ -178,10 +141,7 @@ plt.show()
 print("PCA plot generated!")
 print("---------------------------------------------------")
 
-
-# ---------------------------------------------------------------------------
-# DESeq2 (PyDESeq2) / loading results
-# ---------------------------------------------------------------------------
+# DESeq2
 STD_COLS = ["gene_id", "gene_name", "padj", "log2FoldChange", "stat"]
 design_factor = de_cfg.get("design_factor", "condition")
 fit_on = de_cfg.get("fit_on", "all")   # "all" = one model on all samples, "pair" = refit per comparison
@@ -199,7 +159,7 @@ if run_deseq2:
                        .astype(int)
                        .T)
 
-
+# Functions to apply differential expression on data
 def fit_deseq(samples):
     """Fit the DESeq2 model on the given samples."""
     sub = counts_all.loc[samples]
@@ -221,7 +181,7 @@ def fit_deseq(samples):
 
 
 def get_de(treat, ctrl):
-    """Return the DE results table for one comparison (computed or loaded)."""
+    """Return the DE results table for one comparison."""
     path = results_path(treat, ctrl)
 
     if run_deseq2:
@@ -261,7 +221,7 @@ if run_deseq2 and fit_on == "all":
     dds_all = fit_deseq(sample_cols)
 
 
-# Per-comparison plots: heatmap, volcano, GSEA
+# Function to plot heatmap, volcano, and GSEA
 def plot_comparison(treat, ctrl, df_de):
     tag = comp_tag(treat, ctrl)
     print("===================================================")
@@ -275,11 +235,11 @@ def plot_comparison(treat, ctrl, df_de):
 
     if heat_cfg.get("samples", "compared") == "all":
         hm_cols = list(sample_cols)
-    else:   # only the two groups being compared, control first
+    else:   # only the two groups being compared
         hm_cols = sorted([c for c in sample_cols if group_name(c) in (treat, ctrl)],
                          key=lambda c: group_name(c) != ctrl)
 
-    top_genes = (df_de[df_de["padj"] < heat_padj]
+    top_genes = (df_de[df_de["padj"] < heat_padj] # sort by adjusted p-value
                  .sort_values("padj").head(top_n))
 
     # Match genes to count data using gene_id
@@ -299,6 +259,7 @@ def plot_comparison(treat, ctrl, df_de):
         )
         heatmap_z.index = labels
 
+        # Plot
         plt.figure(figsize=(12, 10))
         sns.heatmap(heatmap_z, cmap=heat_cfg.get("cmap", "RdBu_r"), center=0,
                     vmin=-z_limit, vmax=z_limit, cbar_kws={"label": "Z-score"})
@@ -311,7 +272,7 @@ def plot_comparison(treat, ctrl, df_de):
         plt.show()
         print("Heatmap generated!")
 
-    # Volcano
+    # Volcano plot
     print("Generating volcano plot...")
     vol = df_de.dropna(subset=["padj"]).copy()
     vol["nlog10_padj"] = -np.log10(vol["padj"].clip(lower=1e-300))
@@ -319,6 +280,7 @@ def plot_comparison(treat, ctrl, df_de):
     fc_thresh = vol_cfg["fc_thresh"]
     pval_thresh = vol_cfg["padj_thresh"]
 
+    # Create legend
     vol["status"] = "Not Significant"
     vol.loc[(vol["log2FoldChange"] >= fc_thresh) & (vol["padj"] < pval_thresh), "status"] = "Upregulated"
     vol.loc[(vol["log2FoldChange"] <= -fc_thresh) & (vol["padj"] < pval_thresh), "status"] = "Downregulated"
@@ -334,7 +296,7 @@ def plot_comparison(treat, ctrl, df_de):
     plt.axvline(fc_thresh, color="black", linestyle="--", linewidth=1)
     plt.axvline(-fc_thresh, color="black", linestyle="--", linewidth=1)
 
-    label_offset = vol_cfg.get("label_offset", 2)
+    label_offset = vol_cfg.get("label_offset", 2) # gene label distance to a point
 
     # Label specific genes from config
     for gene in vol_cfg.get("label_genes", []):
@@ -365,7 +327,7 @@ def plot_comparison(treat, ctrl, df_de):
     if gsea_cfg.get("uppercase_symbols", True):
         rank_df["gene_name"] = rank_df["gene_name"].str.upper()
 
-    # One value per gene: keep the entry with the largest absolute statistic
+    # One value per gene
     rank_df = (rank_df.reindex(rank_df["stat"].abs().sort_values(ascending=False).index)
                       .drop_duplicates("gene_name"))
     rnk = rank_df.set_index("gene_name")["stat"].sort_values(ascending=False)
