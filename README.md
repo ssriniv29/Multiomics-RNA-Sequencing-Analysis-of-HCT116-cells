@@ -225,8 +225,7 @@ Tests whether predefined gene sets (such as biological pathways) are collectivel
 <img width="1307" height="1551" alt="image" src="https://github.com/user-attachments/assets/8386a7de-a9a9-4e52-83f9-7e8db2ae599c" />
 
 ## AI Disclaimer
-This code has been modified by the use of generative AI and verified by human observation and testing. Always be aware of 
-AI hallucinations.
+Portions of the code in this repository were generated or refined with the assistance of AI tools (e.g., GitHub Copilot, Claude, ChatGPT). All AI-assisted outputs have been reviewed, tested, and verified by human maintainers for accuracy and functionality. The project creator takes full accountability for the codebase. Always be aware of AI hallucinations.
 
 ## Acknowledgement
 The creator of this pipeline would like to acknowledge this specific paper for the information and dataset:
